@@ -13,9 +13,10 @@ tested code; the language model plans, explains and summarises, but never invent
 
 ## Status
 
-🚧 **Early development — foundation milestone.** The monorepo, web shell, CI pipeline and first
-deterministic calculation library are in place. Authentication, data import, retrieval and the
-agent workflow are in progress. This page is updated as milestones land; nothing below is
+🚧 **Early development.** Done so far: the monorepo, CI pipeline, deterministic calculation library,
+email/password authentication, and multi-tenant organizations and workspaces protected by Postgres
+row-level security, with automated cross-tenant isolation tests. Data import, retrieval and the
+agent workflow are next. This page is updated as milestones land; nothing below is
 described as working until it does.
 
 ## What it is designed to do
@@ -68,7 +69,7 @@ No paid LLM APIs are used for application inference.
 ## Roadmap
 
 - [x] Monorepo, web shell, CI, deterministic calculation library
-- [ ] Authentication, organisations, workspaces, row-level security
+- [x] Authentication, organisations, workspaces, row-level security (with tenant-isolation tests)
 - [ ] Spreadsheet import, schema inference, data-quality checks
 - [ ] Hosted inference adapter with quota handling
 - [ ] Document ingestion and cited retrieval (RAG)
