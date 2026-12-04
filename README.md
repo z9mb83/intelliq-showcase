@@ -17,7 +17,8 @@ tested code; the language model plans, explains and summarises, but never invent
 email/password authentication, and multi-tenant organizations and workspaces protected by Postgres
 row-level security, with automated cross-tenant isolation tests, and a hosted-inference adapter
 (Cloudflare Workers AI free tier) with schema-validated output, a fallback model, a usage ledger,
-daily budgets and an admin-only health check. Data import, retrieval and the agent workflow are
+daily budgets and an admin-only health check. A private demo deployment runs on Vercel (Tokyo
+region, next to the database). Data import, retrieval and the agent workflow are
 next. This page is updated as milestones land; nothing below is
 described as working until it does.
 
@@ -78,7 +79,8 @@ No paid LLM APIs are used for application inference.
 - [ ] Semantic SQL intelligence
 - [ ] Agent workflow with verification
 - [ ] Forecasting and investigations
-- [ ] Reports, dashboards and deployment
+- [x] Initial deployment (Vercel + Supabase + Cloudflare free tiers)
+- [ ] Reports, dashboards and production release
 
 ## Demo data
 
