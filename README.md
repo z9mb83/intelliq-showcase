@@ -15,8 +15,10 @@ tested code; the language model plans, explains and summarises, but never invent
 
 🚧 **Early development.** Done so far: the monorepo, CI pipeline, deterministic calculation library,
 email/password authentication, and multi-tenant organizations and workspaces protected by Postgres
-row-level security, with automated cross-tenant isolation tests. Data import, retrieval and the
-agent workflow are next. This page is updated as milestones land; nothing below is
+row-level security, with automated cross-tenant isolation tests, and a hosted-inference adapter
+(Cloudflare Workers AI free tier) with schema-validated output, a fallback model, a usage ledger,
+daily budgets and an admin-only health check. Data import, retrieval and the agent workflow are
+next. This page is updated as milestones land; nothing below is
 described as working until it does.
 
 ## What it is designed to do
@@ -71,7 +73,7 @@ No paid LLM APIs are used for application inference.
 - [x] Monorepo, web shell, CI, deterministic calculation library
 - [x] Authentication, organisations, workspaces, row-level security (with tenant-isolation tests)
 - [ ] Spreadsheet import, schema inference, data-quality checks
-- [ ] Hosted inference adapter with quota handling
+- [x] Hosted inference adapter with quota handling
 - [ ] Document ingestion and cited retrieval (RAG)
 - [ ] Semantic SQL intelligence
 - [ ] Agent workflow with verification
