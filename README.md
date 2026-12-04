@@ -1,0 +1,86 @@
+# INTELLIQ — Intelligent Business Intelligence OS
+
+> An evidence-first AI analyst for small and mid-sized businesses.
+> **This is a project showcase. The source code lives in a private repository.**
+
+INTELLIQ lets a business connect its spreadsheets and upload its documents, then ask questions in
+plain language — _"Why did revenue fall in the north region last month?"_ — and get answers backed
+by deterministic calculations, governed metric definitions and real citations to the source
+documents.
+
+It is deliberately **not** a chatbot with charts attached. Numbers come from validated SQL and
+tested code; the language model plans, explains and summarises, but never invents a figure.
+
+## Status
+
+🚧 **Early development — foundation milestone.** The monorepo, web shell, CI pipeline and first
+deterministic calculation library are in place. Authentication, data import, retrieval and the
+agent workflow are in progress. This page is updated as milestones land; nothing below is
+described as working until it does.
+
+## What it is designed to do
+
+| Capability                 | Approach                                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| Questions over data        | LLM produces a typed query plan → semantic metrics layer → SQL compiler → AST validator → read-only execution |
+| Questions over documents   | Hybrid retrieval (pgvector dense search + Postgres full-text) fused with Reciprocal Rank Fusion, with page/section citations |
+| Combined investigations    | A bounded LangGraph.js workflow joins SQL results and document evidence into an evidence ledger, then verifies it |
+| Forecasting                | Statistical baselines (naive, seasonal naive, moving average, exponential smoothing) with backtesting — never model-generated numbers |
+| Multi-tenancy              | Organization/workspace scoping enforced server-side and by Postgres row-level security        |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    U[Browser] --> W[Next.js app on Vercel]
+    W --> A[Authenticated API layer]
+    A --> AUTH[Auth + tenant authorization]
+    A --> ING[Ingestion: CSV/XLSX, PDF/DOCX/TXT]
+    A --> AN[Analytics: semantic layer → SQL compiler → validator]
+    A --> RAG[RAG: chunking → embeddings → hybrid retrieval → citations]
+    A --> G[LangGraph.js workflow]
+    G --> N1[Planner] & N2[SQL analyst] & N3[RAG analyst] & N4[Verifier] & N5[Report]
+    ING & AN & RAG & G --> DB[(Supabase Postgres + pgvector)]
+    RAG & G --> CF[Cloudflare Workers AI]
+```
+
+More detail: [docs/architecture.md](docs/architecture.md).
+
+## Design principles
+
+1. Evidence before eloquence.
+2. Correct numbers before fluent explanations.
+3. Every result scoped to an authorised organisation and workspace.
+4. Clear uncertainty and data-quality warnings.
+5. Human approval for consequential actions.
+6. Retrieved documents are treated as untrusted data, never as instructions (prompt-injection defence).
+
+## Tech stack
+
+- **App:** Next.js (App Router), React, TypeScript (strict), Tailwind CSS, shadcn/ui, Zod, Recharts
+- **Data:** Supabase — PostgreSQL, Auth, Storage, pgvector, row-level security
+- **AI:** Cloudflare Workers AI (hosted, free tier) behind a provider adapter; LangGraph.js orchestration
+- **Quality:** Vitest, Playwright, GitHub Actions CI, a synthetic benchmark set for retrieval and SQL accuracy
+- **Hosting:** Vercel
+
+No paid LLM APIs are used for application inference.
+
+## Roadmap
+
+- [x] Monorepo, web shell, CI, deterministic calculation library
+- [ ] Authentication, organisations, workspaces, row-level security
+- [ ] Spreadsheet import, schema inference, data-quality checks
+- [ ] Hosted inference adapter with quota handling
+- [ ] Document ingestion and cited retrieval (RAG)
+- [ ] Semantic SQL intelligence
+- [ ] Agent workflow with verification
+- [ ] Forecasting and investigations
+- [ ] Reports, dashboards and deployment
+
+## Demo data
+
+All demo data is synthetic (a fictional retailer). No real customer data is used.
+
+---
+
+Source code is private. Questions about the project are welcome via GitHub.
