@@ -18,8 +18,13 @@ email/password authentication, and multi-tenant organizations and workspaces pro
 row-level security, with automated cross-tenant isolation tests, and a hosted-inference adapter
 (Cloudflare Workers AI free tier) with schema-validated output, a fallback model, a usage ledger,
 daily budgets and an admin-only health check. A private demo deployment runs on Vercel (Tokyo
-region, next to the database). Data import, retrieval and the agent workflow are
-next. This page is updated as milestones land; nothing below is
+region, next to the database). The Data Hub works: CSV/Excel files upload straight to private
+storage. Each file is validated, its column types are inferred with confidence scores, and it is
+checked for data-quality issues before anyone confirms an import. The checks cover malformed and
+duplicate rows, invalid dates and numbers, mixed currencies, ambiguous date formats, inconsistent
+categories, outliers and schema drift; issues are flagged, never silently fixed. Imports are
+atomic and idempotent. A synthetic retailer dataset (20,000 sales with planted trends and known
+answers) is used for testing. Retrieval and the agent workflow are next. This page is updated as milestones land; nothing below is
 described as working until it does.
 
 ## What it is designed to do
@@ -73,7 +78,7 @@ No paid LLM APIs are used for application inference.
 
 - [x] Monorepo, web shell, CI, deterministic calculation library
 - [x] Authentication, organisations, workspaces, row-level security (with tenant-isolation tests)
-- [ ] Spreadsheet import, schema inference, data-quality checks
+- [x] Spreadsheet import, schema inference, data-quality checks
 - [x] Hosted inference adapter with quota handling
 - [ ] Document ingestion and cited retrieval (RAG)
 - [ ] Semantic SQL intelligence
