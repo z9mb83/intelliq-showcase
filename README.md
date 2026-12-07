@@ -24,7 +24,7 @@ checked for data-quality issues before anyone confirms an import. The checks cov
 duplicate rows, invalid dates and numbers, mixed currencies, ambiguous date formats, inconsistent
 categories, outliers and schema drift; issues are flagged, never silently fixed. Imports are
 atomic and idempotent. A synthetic retailer dataset (20,000 sales with planted trends and known
-answers) is used for testing. Retrieval and the agent workflow are next. This page is updated as milestones land; nothing below is
+answers) is used for testing. The inference layer is finished: any workspace member can call the hosted model through a protected endpoint whose output is schema-validated. Requests are rate-limited in the database so limits hold across serverless instances, quota errors say when the free allowance resets, and a Settings page shows AI usage against the daily budget. Retrieval and the agent workflow are next. This page is updated as milestones land; nothing below is
 described as working until it does.
 
 ## What it is designed to do
@@ -79,7 +79,7 @@ No paid LLM APIs are used for application inference.
 - [x] Monorepo, web shell, CI, deterministic calculation library
 - [x] Authentication, organisations, workspaces, row-level security (with tenant-isolation tests)
 - [x] Spreadsheet import, schema inference, data-quality checks
-- [x] Hosted inference adapter with quota handling
+- [x] Hosted inference adapter with quota handling, rate limits and usage tracking
 - [ ] Document ingestion and cited retrieval (RAG)
 - [ ] Semantic SQL intelligence
 - [ ] Agent workflow with verification
