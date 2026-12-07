@@ -24,7 +24,7 @@ checked for data-quality issues before anyone confirms an import. The checks cov
 duplicate rows, invalid dates and numbers, mixed currencies, ambiguous date formats, inconsistent
 categories, outliers and schema drift; issues are flagged, never silently fixed. Imports are
 atomic and idempotent. A synthetic retailer dataset (20,000 sales with planted trends and known
-answers) is used for testing. The inference layer is finished: any workspace member can call the hosted model through a protected endpoint whose output is schema-validated. Requests are rate-limited in the database so limits hold across serverless instances, quota errors say when the free allowance resets, and a Settings page shows AI usage against the daily budget. Document Q&A works too: PDF, Word and text files are split into page- or section-bounded passages, embedded (BGE-M3) and stored in pgvector. A question retrieves passages under the asker's own row-level security, and the model must quote its sources. Every quote is checked word-for-word against the cited passage before the answer is shown, so each citation points to a real page or section. Answers without a verifiable quote are hidden, and unanswerable questions say so. A synthetic test set includes a document with a planted prompt-injection attempt. Hybrid search, the SQL layer and the agent workflow are next. This page is updated as milestones land; nothing below is
+answers) is used for testing. The inference layer is finished: any workspace member can call the hosted model through a protected endpoint whose output is schema-validated. Requests are rate-limited in the database so limits hold across serverless instances, quota errors say when the free allowance resets, and a Settings page shows AI usage against the daily budget. Document Q&A works too: PDF, Word and text files are split into page- or section-bounded passages, embedded (BGE-M3) and stored in pgvector with a full-text index. A question searches both by meaning and by exact words under the asker's own row-level security (the two rankings are merged with Reciprocal Rank Fusion), and the model must quote its sources. Every quote is checked word-for-word against the cited passage before the answer is shown, so each citation points to a real page or section. Answers without a verifiable quote are hidden, and unanswerable questions say so. A recorded benchmark of 45 synthetic questions (10 documents, including three with planted prompt-injection attempts) scores Recall@5 1.0, MRR@10 0.99 and citation precision 0.98; all unanswerable questions were refused and no injection succeeded. These numbers come from a small synthetic set tuned on itself, so they are a baseline, not a general claim. The SQL layer and the agent workflow are next. This page is updated as milestones land; nothing below is
 described as working until it does.
 
 ## What it is designed to do
@@ -80,7 +80,7 @@ No paid LLM APIs are used for application inference.
 - [x] Authentication, organisations, workspaces, row-level security (with tenant-isolation tests)
 - [x] Spreadsheet import, schema inference, data-quality checks
 - [x] Hosted inference adapter with quota handling, rate limits and usage tracking
-- [x] Document ingestion and cited retrieval (RAG), with hybrid search next
+- [x] Document ingestion and cited retrieval (RAG): hybrid search, evidence list, benchmark
 - [ ] Semantic SQL intelligence
 - [ ] Agent workflow with verification
 - [ ] Forecasting and investigations
