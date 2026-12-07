@@ -3,74 +3,161 @@
 > An evidence-first AI analyst for small and mid-sized businesses.
 > **This is a project showcase. The source code lives in a private repository.**
 
-INTELLIQ lets a business connect its spreadsheets and upload its documents, then ask questions in
-plain language — _"Why did revenue fall in the north region last month?"_ — and get answers backed
-by deterministic calculations, governed metric definitions and real citations to the source
-documents.
+INTELLIQ lets a business connect its spreadsheets, upload its reports and policies, and ask
+questions in plain language, such as _"Why did revenue fall at one site last quarter?"_. It
+answers with numbers computed by validated SQL and tested code, with quotes that point to a real
+page or section of the business's own documents, and with a timeline showing how it got there.
 
-It is deliberately **not** a chatbot with charts attached. Numbers come from validated SQL and
-tested code; the language model plans, explains and summarises, but never invents a figure.
+It is deliberately **not a chatbot with charts attached**. The language model plans, routes and
+explains. It never writes SQL, never calculates a number, and never decides whose data it can see.
 
-## Status
+> **Status: early development, Week 7 of a 12-week plan.** Everything described as working below
+> is built, tested and running in a private demo. Everything else is marked _planned_. This page
+> is updated as milestones land.
 
-🚧 **Early development.** Done so far: the monorepo, CI pipeline, deterministic calculation library,
-email/password authentication, and multi-tenant organizations and workspaces protected by Postgres
-row-level security, with automated cross-tenant isolation tests, and a hosted-inference adapter
-(Cloudflare Workers AI free tier) with schema-validated output, a fallback model, a usage ledger,
-daily budgets and an admin-only health check. A private demo deployment runs on Vercel (Tokyo
-region, next to the database). The Data Hub works: CSV/Excel files upload straight to private
-storage. Each file is validated, its column types are inferred with confidence scores, and it is
-checked for data-quality issues before anyone confirms an import. The checks cover malformed and
-duplicate rows, invalid dates and numbers, mixed currencies, ambiguous date formats, inconsistent
-categories, outliers and schema drift; issues are flagged, never silently fixed. Imports are
-atomic and idempotent. A synthetic retailer dataset (20,000 sales with planted trends and known
-answers) is used for testing. The inference layer is finished: any workspace member can call the hosted model through a protected endpoint whose output is schema-validated. Requests are rate-limited in the database so limits hold across serverless instances, quota errors say when the free allowance resets, and a Settings page shows AI usage against the daily budget. Document Q&A works too: PDF, Word and text files are split into page- or section-bounded passages, embedded (BGE-M3) and stored in pgvector with a full-text index. A question searches both by meaning and by exact words under the asker's own row-level security (the two rankings are merged with Reciprocal Rank Fusion), and the model must quote its sources. Every quote is checked word-for-word against the cited passage before the answer is shown, so each citation points to a real page or section. Answers without a verifiable quote are hidden, and unanswerable questions say so. A recorded benchmark of 45 synthetic questions (10 documents, including three with planted prompt-injection attempts) scores Recall@5 1.0, MRR@10 0.99 and citation precision 0.98; all unanswerable questions were refused and no injection succeeded. These numbers come from a small synthetic set tuned on itself, so they are a baseline, not a general claim. The demo now has a public landing page that explains what works today and what is still in development, and a short "how it can help your business" questionnaire (industry, revenue band, where data lives, how reporting is done) that suggests where to start. It runs entirely in the browser and stores nothing. A security pass also closed an open-redirect edge case and a document re-indexing race. Numeric questions over imported spreadsheets work too. An editor confirms which column is the date, revenue, cost, order ID and so on. The model then only turns a question into a typed plan of governed metrics, groupings, filters and dates; it never writes SQL or a number. Code compiles the plan into parameterised SQL, PostgreSQL's own parser (in WebAssembly) checks every node of the query against an allowlist, and a dedicated read-only database role confined by row-level security to one dataset runs it with a 5-second timeout. Ratios such as margin and average order value are computed in tested code, and every answer shows its metric definitions, the plan, the SQL and its parameters. A recorded benchmark of 80 synthetic questions, scored against numbers recomputed independently from the source files, scores 95% exact results (all 30 simple questions, 27 of 30 complex ones; every miss was the model choosing a grouping, never a wrong calculation) and refused all 20 unanswerable or injection-style questions. That is below the 98% target and comes from a small synthetic set, so it is a baseline, not a general claim. The AI Analyst now ties these together. A supervisor step decides whether a question needs the numeric pipeline or the document pipeline; the model can only pick a dataset the server offered. That analyst answers, then a deterministic check confirms the evidence: numbers must come from executed, validated SQL, and document answers must quote their sources word for word. The question runs as a bounded LangGraph.js workflow after the request returns, with per-step time limits and a step cap. Every step is recorded as a timeline the user watches live, and the workflow state is checkpointed in Postgres after each step, so an interrupted run resumes where it stopped instead of starting over. Background work still reads data under the asker's own row-level security. A routing benchmark of 113 synthetic questions sends 96% to the right place (all 60 numeric questions to the right dataset, and no refusal or injection question to the numeric pipeline); the prompt was tuned on that same set, so this is a baseline. Questions that need data and documents together, with an evidence ledger and one bounded retry, are next. This page is updated as milestones land; nothing below is
-described as working until it does.
+---
 
-## What it is designed to do
+## The problem
 
-| Capability                 | Approach                                                                                     |
-| -------------------------- | -------------------------------------------------------------------------------------------- |
-| Questions over data        | LLM produces a typed query plan → semantic metrics layer → SQL compiler → AST validator → read-only execution |
-| Questions over documents   | Hybrid retrieval (pgvector dense search + Postgres full-text) fused with Reciprocal Rank Fusion, with page/section citations |
-| Combined investigations    | A bounded LangGraph.js workflow joins SQL results and document evidence into an evidence ledger, then verifies it |
-| Forecasting                | Statistical baselines (naive, seasonal naive, moving average, exponential smoothing) with backtesting — never model-generated numbers |
-| Multi-tenancy              | Organization/workspace scoping enforced server-side and by Postgres row-level security        |
+Most small and mid-sized businesses keep their numbers in spreadsheets and their explanations in
+documents: board updates, supplier policies, operations notes. Answering _"what happened and
+why?"_ means pulling figures from one place, searching for reasons in another, and stitching
+them together by hand. Generic AI chatbots make this faster but less trustworthy: they can invent
+a figure, misquote a document, or follow instructions hidden inside a file.
 
-## Architecture
+INTELLIQ is built the other way round: **evidence first, then explanation.**
+
+## Who it is for, and how it helps
+
+| Who                                       | A typical question                                                                       | What they get                                                                                                                                |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Founders and owners** without a BI team | "How did each store do this year, and what did the board update say about the weak one?" | Answers in minutes instead of a day of spreadsheet work, with the evidence attached so they can trust and forward it.                        |
+| **Finance teams**                         | "What was gross margin by category last quarter?"                                        | Governed metric definitions, so "gross margin" always means the same calculation. Visible SQL for audit, and ratios computed by tested code. |
+| **Operations managers**                   | "What do our policies say about supplier lead times?"                                    | Answers that cite the page or section, so the source can be checked in one click.                                                            |
+| **Sales and marketing managers**          | "Revenue by channel per month since the app relaunch"                                    | Breakdowns and trends without formulas, pivot tables or SQL.                                                                                 |
+| **Business analysts**                     | Any of the above, faster                                                                 | A first draft with full provenance (plan, SQL, citations, step timeline) that can be verified instead of redone.                             |
+
+**What it gives every one of them:**
+
+- **Trust.** Every number traces to an executed, validated query. Every document claim traces to
+  a quote that has been checked word for word. If the evidence isn't there, the answer says so.
+- **Speed.** Ask in one box and watch the analysis run step by step.
+- **Data quality up front.** Spreadsheet problems are flagged before import and never silently
+  "fixed".
+- **Safety.** Files and documents are treated as data, never as instructions. One organization
+  can never see another's data, and this is enforced by the database itself.
+- **Low running cost.** Hosted inference on a free daily allowance, with no paid AI APIs.
+
+## What works today
+
+| Area                    | What a user can do                                                                                                                                                                                                                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Accounts and teams**  | Sign up and create organizations and workspaces. Members have roles (owner, admin, analyst, viewer), and Postgres row-level security enforces them.                                                                                                                                                             |
+| **Data Hub**            | Upload CSV or Excel files straight to private storage, then review inferred column types (with confidence scores), a preview and a data-quality report before confirming an atomic import.                                                                                                                      |
+| **Data-quality checks** | Malformed and duplicate rows, duplicate keys, missing values, mixed types, invalid or ambiguous dates, time-zone and currency ambiguity, negative values, outliers, inconsistent or unexpected categories, and schema drift. All are flagged; none are changed.                                                 |
+| **Metric mapping**      | The team confirms which columns hold the date, revenue, cost, quantity, order ID, customer ID or expense amount. INTELLIQ suggests a mapping first. That unlocks governed metrics: revenue, cost, gross profit, gross margin, orders, average order value, customers, units, expenses and repeat-purchase rate. |
+| **Documents**           | Upload PDF, Word or text files. They are split into page- and section-bounded passages and indexed for search.                                                                                                                                                                                                  |
+| **Document Q&A**        | Hybrid search (by meaning and by exact words), with answers that must quote their sources. Each quote is verified against the cited passage, and answers that can't be verified are hidden.                                                                                                                     |
+| **Numeric Q&A**         | Questions become typed query plans, compiled to SQL, checked node by node and run read-only. Every answer shows its metric definitions, plan, SQL and warnings.                                                                                                                                                 |
+| **AI Analyst**          | One box for any question. A bounded workflow routes it, analyses it and verifies the result, with a live step timeline. Interrupted runs resume where they stopped.                                                                                                                                             |
+| **Usage controls**      | Daily AI budgets per account and per user, per-minute question limits, clear "try again at" messages, and a usage panel.                                                                                                                                                                                        |
+| **Landing page**        | Explains what works and what is planned, plus a short "how it can help your business" questionnaire that runs in the browser and stores nothing.                                                                                                                                                                |
+
+_Planned:_ questions that need data and documents together, root-cause investigations,
+forecasting, saved reports and export, dashboards, and an agent control centre.
+
+## How it works
 
 ```mermaid
 flowchart TD
     U[Browser] --> W[Next.js app on Vercel]
-    W --> A[Authenticated API layer]
-    A --> AUTH[Auth + tenant authorization]
-    A --> ING[Ingestion: CSV/XLSX, PDF/DOCX/TXT]
-    A --> AN[Analytics: semantic layer → SQL compiler → validator]
-    A --> RAG[RAG: chunking → embeddings → hybrid retrieval → citations]
-    A --> G[LangGraph.js workflow]
-    G --> N1[Planner] & N2[SQL analyst] & N3[RAG analyst] & N4[Verifier] & N5[Report]
-    ING & AN & RAG & G --> DB[(Supabase Postgres + pgvector)]
-    RAG & G --> CF[Cloudflare Workers AI]
+    W --> A[Authenticated API: user and workspace come from the session]
+    A --> ING[Data ingestion: parse, infer types, quality checks, atomic import]
+    A --> RAG[Documents: extract, chunk, embed, hybrid search, verified citations]
+    A --> G[AI Analyst: bounded LangGraph.js workflow]
+    G --> S[Supervisor] --> N[Numbers analyst] & D[Documents analyst]
+    N & D --> V[Deterministic verification] --> R[Report]
+    N --> AN[Typed plan, SQL compiler, AST validator, read-only execution]
+    ING & AN & RAG & G --> DB[(Supabase Postgres: RLS, pgvector, Storage)]
+    RAG & S & N --> CF[Cloudflare Workers AI]
 ```
+
+**A numeric question.** The model sees only the metrics the dataset supports and its columns,
+and returns a _typed plan_ (metrics, groupings, filters, dates). Code compiles the plan into
+parameterised SQL. PostgreSQL's own parser checks every node against an allowlist. A read-only
+role, confined to that one dataset, runs it with a timeout. Ratios are computed in tested code.
+
+**A document question.** The question is searched both by meaning (vector embeddings) and by
+exact words (full-text search), under the asker's own permissions. The two rankings are fused,
+and the model answers only from quoted passages. Each quote is checked before it is shown.
+
+**The analyst workflow.** A supervisor chooses numbers, documents, a clarifying question, or a
+refusal. It can only pick a dataset the server offered. The chosen analyst works, and a
+deterministic verifier checks the evidence. The run is capped in steps and time, checkpointed in
+Postgres after each step, and recorded as a timeline of plain action summaries (never hidden
+model reasoning). An interrupted run resumes without repeating finished steps.
 
 More detail: [docs/architecture.md](docs/architecture.md).
 
-## Design principles
+## Security by design
 
-1. Evidence before eloquence.
-2. Correct numbers before fluent explanations.
-3. Every result scoped to an authorised organisation and workspace.
-4. Clear uncertainty and data-quality warnings.
-5. Human approval for consequential actions.
-6. Retrieved documents are treated as untrusted data, never as instructions (prompt-injection defence).
+- **Tenant isolation in the database.** Row-level security covers every tenant-owned table, with
+  automated cross-tenant tests for datasets, documents, runs, citations, events and checkpoints.
+- **The model can't touch tenancy or SQL.** Identity comes from the session, datasets come from
+  a server-offered list, and SQL comes from a compiler, never from model text.
+- **Read-only analytics**, with an allowlist-validated query, a timeout and row limits.
+- **Prompt-injection defence.** Questions, cells and passages are delimited as data, and
+  planted injections are part of the test sets.
+- **Secrets stay on the server.** Rate limits and budgets are enforced in Postgres and fail
+  closed.
+
+## How it is measured
+
+Every benchmark uses synthetic data, with answers recomputed independently from the source files.
+The prompts were tuned on these same sets, so these are **baselines, not general accuracy
+claims**.
+
+| Benchmark                                                                                       | Result                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Document retrieval: 45 questions, 10 documents, 3 with planted injections                       | Recall@5 **1.0**, MRR@10 **0.99**, citation precision **0.98**. Every unanswerable question was refused, and no injection succeeded.                                                                                                                                                                       |
+| Numeric questions: 80 questions                                                                 | **95%** exact results (30/30 simple, 27/30 complex). Every miss was a grouping choice, not a calculation error. All 20 unanswerable or injection questions were refused. This is below the 98% target.                                                                                                     |
+| Routing: 113 questions                                                                          | **96%** routed correctly (60/60 numeric questions to the right dataset). No refusal or injection question reached the numeric pipeline.                                                                                                                                                                    |
+| Mixed corpus, end to end through the live demo: 44 questions on data the prompts had never seen | **31 / 41** scored questions passed. Every name-collision, prompt-injection, personal-data and unanswerable question was handled correctly. The run also found five defects to fix next, the most serious being that a dataset with no matching metric was answered with a row count instead of a refusal. |
+
+End-to-end checks against the deployed demo also cover uploads, imports, answers, timelines,
+resume, and access attempts from other users and organizations.
+
+## Test data
+
+All demo data is synthetic. No real customer data is used.
+
+- **Acme Retail**, a fictional retailer: 20,000 sales plus customers, products, inventory,
+  expenses and management documents, with planted trends (a regional decline, rising supplier
+  costs, margin compression, falling repeat purchases) and known answers.
+- **A mixed corpus** built to stress the analyst:
+  - **Brightwave Fitness**, a fictional gym chain with about 35,000 transactions, members, classes
+    and costs, whose board updates and incident logs explain its data (a pool closure, an app
+    relaunch, a price rise, a supplier cost increase);
+  - **unrelated** data and documents (weather, library loans, marathon results, a baking guide,
+    an invented board game, a lease) that must not leak into answers;
+  - **deliberately messy files**: duplicates, mixed date formats, currency text, refunds,
+    outliers, and Unicode with multi-line cells;
+  - 44 questions with expected answers, including name collisions, prompt injection,
+    personal-data requests and unanswerable questions.
+
+  Every file is generated from a fixed seed and checked independently.
 
 ## Tech stack
 
-- **App:** Next.js (App Router), React, TypeScript (strict), Tailwind CSS, shadcn/ui, Zod, Recharts
-- **Data:** Supabase — PostgreSQL, Auth, Storage, pgvector, row-level security
-- **AI:** Cloudflare Workers AI (hosted, free tier) behind a provider adapter; LangGraph.js orchestration
-- **Quality:** Vitest, Playwright, GitHub Actions CI, a synthetic benchmark set for retrieval and SQL accuracy
-- **Hosting:** Vercel
+| Layer         | Technology                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| App           | Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4, shadcn/ui, Zod                                   |
+| Data          | Supabase: PostgreSQL 17, Auth, Storage, pgvector, row-level security                                                     |
+| AI            | Cloudflare Workers AI (hosted, free tier) behind a provider adapter: a chat model at temperature 0 and BGE-M3 embeddings |
+| Orchestration | LangGraph.js with a custom Postgres checkpointer                                                                         |
+| SQL safety    | PostgreSQL's own parser (WebAssembly) for allowlist validation; a read-only role                                         |
+| Quality       | Vitest, RLS integration tests, benchmark runners, GitHub Actions CI                                                      |
+| Hosting       | Vercel                                                                                                                   |
 
 No paid LLM APIs are used for application inference.
 
@@ -83,14 +170,17 @@ No paid LLM APIs are used for application inference.
 - [x] Document ingestion and cited retrieval (RAG): hybrid search, evidence list, benchmark
 - [x] Semantic SQL intelligence: governed metrics, typed plans, AST-validated read-only SQL, benchmark
 - [x] Agent workflow foundation: routing, deterministic verification, step timeline, Postgres checkpoints and resume
+- [x] A synthetic mixed test corpus (related, unrelated and messy data and documents) with an independent verifier
 - [ ] Combined data + document analysis with evidence ledger and bounded retry
 - [ ] Forecasting and investigations
 - [x] Initial deployment (Vercel + Supabase + Cloudflare free tiers)
 - [ ] Reports, dashboards and production release
 
-## Demo data
+## Limitations
 
-All demo data is synthetic (a fictional retailer). No real customer data is used.
+This runs on free tiers (Vercel Hobby, Supabase free, Cloudflare's free daily inference
+allowance). It is a portfolio and demo deployment, not a commercial service: there is no SLA,
+inference is quota-limited, and no legal or compliance claims are made.
 
 ---
 
