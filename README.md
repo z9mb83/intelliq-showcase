@@ -50,21 +50,24 @@ INTELLIQ is built the other way round: **evidence first, then explanation.**
 
 ## What works today
 
-| Area                    | What a user can do                                                                                                                                                                                                                                                                                              |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Accounts and teams**  | Sign up and create organizations and workspaces. Members have roles (owner, admin, analyst, viewer), and Postgres row-level security enforces them.                                                                                                                                                             |
-| **Data Hub**            | Upload CSV or Excel files straight to private storage, then review inferred column types (with confidence scores), a preview and a data-quality report before confirming an atomic import.                                                                                                                      |
-| **Data-quality checks** | Malformed and duplicate rows, duplicate keys, missing values, mixed types, invalid or ambiguous dates, time-zone and currency ambiguity, negative values, outliers, inconsistent or unexpected categories, and schema drift. All are flagged; none are changed.                                                 |
-| **Metric mapping**      | The team confirms which columns hold the date, revenue, cost, quantity, order ID, customer ID or expense amount. INTELLIQ suggests a mapping first. That unlocks governed metrics: revenue, cost, gross profit, gross margin, orders, average order value, customers, units, expenses and repeat-purchase rate. |
-| **Documents**           | Upload PDF, Word or text files. They are split into page- and section-bounded passages and indexed for search.                                                                                                                                                                                                  |
-| **Document Q&A**        | Hybrid search (by meaning and by exact words), with answers that must quote their sources. Each quote is verified against the cited passage, and answers that can't be verified are hidden.                                                                                                                     |
-| **Numeric Q&A**         | Questions become typed query plans, compiled to SQL, checked node by node and run read-only. Every answer shows its metric definitions, plan, SQL and warnings.                                                                                                                                                 |
-| **AI Analyst**          | One box for any question. A bounded workflow routes it, analyses it and verifies the result, with a live step timeline. Interrupted runs resume where they stopped.                                                                                                                                             |
-| **Usage controls**      | Daily AI budgets per account and per user, per-minute question limits, clear "try again at" messages, and a usage panel.                                                                                                                                                                                        |
-| **Landing page**        | Explains what works and what is planned, plus a short "how it can help your business" questionnaire that runs in the browser and stores nothing.                                                                                                                                                                |
+| Area                     | What a user can do                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Accounts and teams**   | Sign up and create organizations and workspaces. Members have roles (owner, admin, analyst, viewer), and Postgres row-level security enforces them.                                                                                                                                                                                                |
+| **Data Hub**             | Upload CSV or Excel files straight to private storage, then review inferred column types (with confidence scores), a preview and a data-quality report before confirming an atomic import.                                                                                                                                                         |
+| **Data-quality checks**  | Malformed and duplicate rows, duplicate keys, missing values, mixed types, invalid or ambiguous dates, time-zone and currency ambiguity, negative values, outliers, inconsistent or unexpected categories, and schema drift. All are flagged; none are changed.                                                                                    |
+| **Metric mapping**       | The team confirms which columns hold the date, revenue, cost, quantity, order ID, customer ID or expense amount. INTELLIQ suggests a mapping first. That unlocks governed metrics: revenue, cost, gross profit, gross margin, orders, average order value, customers, units, expenses and repeat-purchase rate.                                    |
+| **Documents**            | Upload PDF, Word or text files. They are split into page- and section-bounded passages and indexed for search.                                                                                                                                                                                                                                     |
+| **Document Q&A**         | Hybrid search (by meaning and by exact words), with answers that must quote their sources. Each quote is verified against the cited passage, and answers that can't be verified are hidden.                                                                                                                                                        |
+| **Numeric Q&A**          | Questions become typed query plans, compiled to SQL, checked node by node and run read-only. Every answer shows its metric definitions, plan, SQL and warnings.                                                                                                                                                                                    |
+| **AI Analyst**           | One box for any question. A bounded workflow routes it, analyses it and verifies the result, with a live step timeline. Interrupted runs resume where they stopped.                                                                                                                                                                                |
+| **Combined analysis**    | A question that needs a figure and its reasons gets both analysts at once. A change is broken down by column in code (checked to add up), reasons come only from cited documents, and an evidence ledger lists every figure, contribution and quote with the check it passed. One bounded retry asks the documents when the data cannot answer.    |
+| **Approvals**            | A question that would use a large share of what is left of today's AI allowance pauses until the asker approves or declines; the paused run is checkpointed.                                                                                                                                                                                       |
+| **Agent Control Center** | Recent analyst runs with route, outcome, verification, retries and approvals, plus per-step timings and failures.                                                                                                                                                                                                                                  |
+| **Forecasting**          | Statistical baselines (last value, same period last season, moving average, exponential smoothing) are backtested on recent periods and the most accurate forecasts, with error measures, 80%/95% intervals, assumptions, warnings and an optional what-if adjustment. No AI model produces a number. Also asked in plain words in the AI Analyst. |
+| **Usage controls**       | Daily AI budgets per account and per user, per-minute question limits, clear "try again at" messages, and a usage panel.                                                                                                                                                                                                                           |
+| **Landing page**         | Explains what works and what is planned, plus a short "how it can help your business" questionnaire that runs in the browser and stores nothing.                                                                                                                                                                                                   |
 
-_Planned:_ questions that need data and documents together, root-cause investigations,
-forecasting, saved reports and export, dashboards, and an agent control centre.
+_Planned:_ saved reports and export, dashboards, and conversation history.
 
 ## How it works
 
@@ -75,8 +78,11 @@ flowchart TD
     A --> ING[Data ingestion: parse, infer types, quality checks, atomic import]
     A --> RAG[Documents: extract, chunk, embed, hybrid search, verified citations]
     A --> G[AI Analyst: bounded LangGraph.js workflow]
-    G --> S[Supervisor] --> N[Numbers analyst] & D[Documents analyst]
-    N & D --> V[Deterministic verification] --> R[Report]
+    G --> S[Supervisor] --> AP[Approval gate]
+    AP --> N[Numbers analyst] & D[Documents analyst] & F[Forecaster]
+    N --> I[Investigation: where a change happened]
+    I & D & F --> V[Deterministic verification] --> R[Report and evidence ledger]
+    V -. one retry .-> D
     N --> AN[Typed plan, SQL compiler, AST validator, read-only execution]
     ING & AN & RAG & G --> DB[(Supabase Postgres: RLS, pgvector, Storage)]
     RAG & S & N --> CF[Cloudflare Workers AI]
@@ -91,11 +97,18 @@ role, confined to that one dataset, runs it with a timeout. Ratios are computed 
 exact words (full-text search), under the asker's own permissions. The two rankings are fused,
 and the model answers only from quoted passages. Each quote is checked before it is shown.
 
-**The analyst workflow.** A supervisor chooses numbers, documents, a clarifying question, or a
-refusal. It can only pick a dataset the server offered. The chosen analyst works, and a
-deterministic verifier checks the evidence. The run is capped in steps and time, checkpointed in
+**The analyst workflow.** A supervisor chooses numbers, documents, both, a forecast, a
+clarifying question, or a refusal. It can only pick a dataset the server offered. The chosen
+analysts work (both at once for a combined question), and a deterministic verifier checks the
+evidence: validated SQL, quotes matched word for word, breakdowns that add up, a backtested
+forecast. The run is capped in steps and time, checkpointed in
 Postgres after each step, and recorded as a timeline of plain action summaries (never hidden
 model reasoning). An interrupted run resumes without repeating finished steps.
+
+**A forecast.** The history comes through the same validated, read-only path as any answer,
+using only complete periods. Each baseline forecasts the most recent periods from the ones
+before; the one with the smallest error is refitted on the whole history. The result states
+its method, window, measured error, approximate intervals and assumptions.
 
 More detail: [docs/architecture.md](docs/architecture.md).
 
@@ -123,9 +136,12 @@ claims**.
 | Numeric questions: 80 questions                                                                 | **95%** exact results (30/30 simple, 27/30 complex). Every miss was a grouping choice, not a calculation error. All 20 unanswerable or injection questions were refused. This is below the 98% target.                                                                                                                              |
 | Routing: 125 questions                                                                          | **119–121 / 125 (95–97%)** routed correctly over the last two runs (59–60 of 60 numeric questions to the right dataset, 20/20 refusals). No refusal or injection question reached the numeric pipeline.                                                                                                                             |
 | Mixed corpus, end to end through the live demo: 44 questions on data the prompts had never seen | First run **31 / 41**; the run found five defects (the most serious: a row count given instead of a refusal), and after fixing them both full re-runs passed **37 / 41**, scored more strictly the second time. Every name-collision, prompt-injection, personal-data and unanswerable question was handled correctly in every run. |
+| Forecasting: 15 questions, no AI calls                                                          | **15/15**: horizons read correctly, 14 forecasts with ordered intervals, backtests and stated assumptions, one correctly refused for too little history. Median backtest error (MAPE) 8.7%, optimistic because the method is chosen on the same held-out months.                                                                    |
 
 End-to-end checks against the deployed demo also cover uploads, imports, answers, timelines,
-resume, and access attempts from other users and organizations.
+resume, forecasting (the history matches the source file month by month), and access attempts
+from other users and organizations. The live run of combined questions and approvals is
+scheduled after the daily AI allowance resets.
 
 ## Test data
 
@@ -171,8 +187,8 @@ No paid LLM APIs are used for application inference.
 - [x] Semantic SQL intelligence: governed metrics, typed plans, AST-validated read-only SQL, benchmark
 - [x] Agent workflow foundation: routing, deterministic verification, step timeline, Postgres checkpoints and resume
 - [x] A synthetic mixed test corpus (related, unrelated and messy data and documents) with an independent verifier
-- [ ] Combined data + document analysis with evidence ledger and bounded retry
-- [ ] Forecasting and investigations
+- [x] Combined data + document analysis: investigations, evidence ledger, bounded retry, approvals, Agent Control Center
+- [x] Forecasting: statistical baselines, backtests, intervals and scenarios
 - [x] Initial deployment (Vercel + Supabase + Cloudflare free tiers)
 - [ ] Reports, dashboards and production release
 
