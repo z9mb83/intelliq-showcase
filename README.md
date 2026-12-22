@@ -70,7 +70,7 @@ INTELLIQ is built the other way round: **evidence first, then explanation.**
 | **Usage controls**       | Daily AI budgets per account and per user, per-minute question limits, clear "try again at" messages, and a usage panel.                                                                                                                                                                                                                                                                                                              |
 | **Landing page**         | Explains what works and what is planned, plus a short "how it can help your business" questionnaire that runs in the browser and stores nothing.                                                                                                                                                                                                                                                                                      |
 
-_Planned:_ security hardening and the release.
+_Planned:_ the release.
 
 ## How it works
 
@@ -126,6 +126,14 @@ More detail: [docs/architecture.md](docs/architecture.md).
   planted injections are part of the test sets.
 - **Secrets stay on the server.** Rate limits and budgets are enforced in Postgres and fail
   closed.
+- **An automated security audit.** Every database migration is checked in CI (row-level security
+  on every table, nothing granted to anonymous users, read-only access outside a short reviewed
+  list), and a read-only sweep of the live database confirms that a user outside every
+  organization sees nothing.
+- **Request protections.** Cross-site writes are refused, writes must be small JSON bodies, pages
+  send a Content Security Policy and anti-framing headers, and every request gets a traceable ID.
+- **Hostile files.** Types, byte signatures and sizes are checked, and compressed workbooks or
+  documents that would expand too far (zip bombs) are refused before parsing.
 
 ## How it is measured
 
@@ -145,7 +153,11 @@ End-to-end checks against the deployed demo also cover uploads, imports, answers
 resume, forecasting (the history matches the source file month by month), and access attempts
 from other users and organizations, the approval flow (asks before spending, stops on decline,
 answers on approval), and reports (38/38: private and shared access, confirmations, sensitive
-exports, audit records, conversations).
+exports, audit records, conversations). A browser-driven end-to-end suite passed 102 tests on the
+live demo on 2026-12-22: every API route tried as a signed-out visitor, a user from another
+organization and a read-only member, the request protections, and the main pages at desktop and
+phone sizes. Questions answered by AI took 5.8 s at the median and 17.9 s at the 95th percentile;
+pages and non-AI requests took 0.06–0.6 s at the median.
 
 ## Test data
 
@@ -195,7 +207,8 @@ No paid LLM APIs are used for application inference.
 - [x] Forecasting: statistical baselines, backtests, intervals and scenarios
 - [x] Initial deployment (Vercel + Supabase + Cloudflare free tiers)
 - [x] Reports with export and sharing approval, dashboard, conversation history, accessibility
-- [ ] Security hardening and production release
+- [x] Security hardening: automated database audit, injection and file tests, request protections, end-to-end suite, performance profile
+- [ ] Production release and documentation
 
 ## Limitations
 
