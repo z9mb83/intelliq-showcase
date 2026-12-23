@@ -11,9 +11,9 @@ page or section of the business's own documents, and with a timeline showing how
 It is deliberately **not a chatbot with charts attached**. The language model plans, routes and
 explains. It never writes SQL, never calculates a number, and never decides whose data it can see.
 
-> **Status: early development, Week 7 of a 12-week plan.** Everything described as working below
-> is built, tested and running in a private demo. Everything else is marked _planned_. This page
-> is updated as milestones land.
+> **Status: portfolio demo, all 12 weeks of the plan built (December 2026).** Everything described
+> below is built, tested and running in a deployed demo on free-tier services, which suits a demo,
+> not a business (see [Limitations](#limitations)).
 
 ---
 
@@ -52,7 +52,7 @@ INTELLIQ is built the other way round: **evidence first, then explanation.**
 
 | Area                     | What a user can do                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Accounts and teams**   | Sign up and create organizations and workspaces. Members have roles (owner, admin, analyst, viewer), and Postgres row-level security enforces them.                                                                                                                                                                                                                                                                                   |
+| **Accounts and teams**   | Sign up or sign in by email, optionally set a password, and create organizations and workspaces. Members have roles (owner, admin, analyst, viewer), and Postgres row-level security enforces them.                                                                                                                                                                                                                                   |
 | **Data Hub**             | Upload CSV or Excel files straight to private storage, then review inferred column types (with confidence scores), a preview and a data-quality report before confirming an atomic import.                                                                                                                                                                                                                                            |
 | **Data-quality checks**  | Malformed and duplicate rows, duplicate keys, missing values, mixed types, invalid or ambiguous dates, time-zone and currency ambiguity, negative values, outliers, inconsistent or unexpected categories, and schema drift. All are flagged; none are changed.                                                                                                                                                                       |
 | **Metric mapping**       | The team confirms which columns hold the date, revenue, cost, quantity, order ID, customer ID or expense amount. INTELLIQ suggests a mapping first. That unlocks governed metrics: revenue, cost, gross profit, gross margin, orders, average order value, customers, units, expenses and repeat-purchase rate.                                                                                                                       |
@@ -68,9 +68,8 @@ INTELLIQ is built the other way round: **evidence first, then explanation.**
 | **Conversations**        | AI Analyst questions are kept as conversations to return to; each follow-up is answered on its own.                                                                                                                                                                                                                                                                                                                                   |
 | **Dashboard**            | Live status of a workspace: datasets, documents, recent analyses, recent reports and today's AI allowance.                                                                                                                                                                                                                                                                                                                            |
 | **Usage controls**       | Daily AI budgets per account and per user, per-minute question limits, clear "try again at" messages, and a usage panel.                                                                                                                                                                                                                                                                                                              |
-| **Landing page**         | Explains what works and what is planned, plus a short "how it can help your business" questionnaire that runs in the browser and stores nothing.                                                                                                                                                                                                                                                                                      |
-
-_Planned:_ the release.
+| **Sample workspace**     | An empty workspace can load a synthetic company (sales, expenses, inventory and ten documents) through the same upload, checks, import and indexing as any file. A shared demo account with view-only access to the data opens with that data and saved answers, reports and a forecast.                                                                                                                                              |
+| **Landing page**         | Explains what INTELLIQ does, plus a short "how it can help your business" questionnaire that runs in the browser and stores nothing.                                                                                                                                                                                                                                                                                                  |
 
 ## How it works
 
@@ -153,8 +152,8 @@ End-to-end checks against the deployed demo also cover uploads, imports, answers
 resume, forecasting (the history matches the source file month by month), and access attempts
 from other users and organizations, the approval flow (asks before spending, stops on decline,
 answers on approval), and reports (38/38: private and shared access, confirmations, sensitive
-exports, audit records, conversations). A browser-driven end-to-end suite passed 102 tests on the
-live demo on 2026-12-22: every API route tried as a signed-out visitor, a user from another
+exports, audit records, conversations). A browser-driven end-to-end suite passed 108 tests on the
+live demo on 2026-12-23 (2 desktop-only checks are skipped at phone size): every API route tried as a signed-out visitor, a user from another
 organization and a read-only member, the request protections, and the main pages at desktop and
 phone sizes. Questions answered by AI took 5.8 s at the median and 17.9 s at the 95th percentile;
 pages and non-AI requests took 0.06–0.6 s at the median.
@@ -208,13 +207,15 @@ No paid LLM APIs are used for application inference.
 - [x] Initial deployment (Vercel + Supabase + Cloudflare free tiers)
 - [x] Reports with export and sharing approval, dashboard, conversation history, accessibility
 - [x] Security hardening: automated database audit, injection and file tests, request protections, end-to-end suite, performance profile
-- [ ] Production release and documentation
+- [x] Demo release and documentation: sample workspace, shared demo account, setup, architecture and API guides, demo script
 
 ## Limitations
 
 This runs on free tiers (Vercel Hobby, Supabase free, Cloudflare's free daily inference
 allowance). It is a portfolio and demo deployment, not a commercial service: there is no SLA,
-inference is quota-limited, and no legal or compliance claims are made.
+inference is quota-limited, and no legal or compliance claims are made. Sign-up emails currently
+use the hosting provider's built-in test sender, so new accounts from outside the project team
+need a custom email service that is not set up yet; the demo account works without it.
 
 ---
 
